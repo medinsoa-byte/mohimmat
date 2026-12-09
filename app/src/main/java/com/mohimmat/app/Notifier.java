@@ -8,81 +8,49 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Calendar;
-import java.util.List;
 
 public class Notifier {
 
-    static int remindId(String id) {
-        return 100 + Math.abs(id.hashCode() % 100000);
-    }
-
-    static void channels(Context c) {
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel ch = new NotificationChannel("tasks", c.getString(R.string.channel),
-                NotificationManager.IMPORTANCE_DEFAULT);
-        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        ch.setSound(null, null);
-        ch.enableVibration(false);
-        nm.createNotificationChannel(ch);
-        NotificationChannel r = new NotificationChannel("remind", c.getString(R.string.remind_channel),
-                NotificationManager.IMPORTANCE_HIGH);
-        r.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        nm.createNotificationChannel(r);
-        NotificationChannel w = new NotificationChannel("report", c.getString(R.string.report_channel),
-                NotificationManager.IMPORTANCE_DEFAULT);
-        nm.createNotificationChannel(w);
-    }
-
-    static PendingIntent donePi(Context c, String id) {
-        Intent in = new Intent(c, ActionReceiver.class);
-        in.setAction("com.mohimmat.app.DONE");
-        in.putExtra("id", id);
-        return PendingIntent.getBroadcast(c, id.hashCode(), in,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    static PendingIntent openPi(Context c) {
-        return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
     static void update(Context c) {
-        post(c);
-        TaskWidget.refresh(c);
-        Scheduler.all(c);
-    }
-
-    static void post(Context c) {
         try {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
-            channels(c);
+            NotificationChannel ch = new NotificationChannel("tasks", c.getString(R.string.channel),
+                    NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            nm.createNotificationChannel(ch);
 
             JSONObject o = Store.load(c);
+            JSONArray tasks = o.getJSONArray("tasks");
             String k = Store.today();
-            List<JSONObject> due = Store.dueOn(o, k);
 
-            if (due.isEmpty()) {
+            if (tasks.length() == 0) {
                 nm.cancel(1);
-                scheduleMidnight(c);
                 return;
             }
 
             StringBuilder lines = new StringBuilder();
             int done = 0;
-            for (int i = 0; i < due.size(); i++) {
-                JSONObject t = due.get(i);
+            for (int i = 0; i < tasks.length(); i++) {
+                JSONObject t = tasks.getJSONObject(i);
                 boolean d = Store.isDone(o, k, t.getString("id"));
                 if (d) done++;
                 if (i > 0) lines.append("\n");
                 lines.append(d ? "✓ " : "○ ").append(t.getString("t"));
             }
 
-            String text = done == due.size()
+            String text = done == tasks.length()
                     ? c.getString(R.string.all_done)
-                    : c.getString(R.string.progress, done, due.size());
+                    : c.getString(R.string.progress, done, tasks.length());
+
+            Intent open = new Intent(c, MainActivity.class);
+            PendingIntent openPi = PendingIntent.getActivity(c, 0, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
             Notification.Builder b = new Notification.Builder(c, "tasks")
                     .setSmallIcon(R.drawable.ic_check)
@@ -92,71 +60,24 @@ public class Notifier {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
-                    .setContentIntent(openPi(c));
+                    .setContentIntent(openPi);
 
             int added = 0;
-            for (int i = 0; i < due.size() && added < 3; i++) {
-                JSONObject t = due.get(i);
+            for (int i = 0; i < tasks.length() && added < 3; i++) {
+                JSONObject t = tasks.getJSONObject(i);
                 String id = t.getString("id");
                 if (Store.isDone(o, k, id)) continue;
-                b.addAction(R.drawable.ic_check, c.getString(R.string.done_action, t.getString("t")), donePi(c, id));
+                Intent in = new Intent(c, ActionReceiver.class);
+                in.setAction("com.mohimmat.app.DONE");
+                in.putExtra("id", id);
+                PendingIntent pi = PendingIntent.getBroadcast(c, id.hashCode(), in,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                b.addAction(R.drawable.ic_check, c.getString(R.string.done_action, t.getString("t")), pi);
                 added++;
             }
 
             nm.notify(1, b.build());
             scheduleMidnight(c);
-        } catch (Exception ignored) {
-        }
-    }
-
-    static void remind(Context c, JSONObject t) {
-        try {
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            channels(c);
-            String id = t.getString("id");
-            Notification.Builder b = new Notification.Builder(c, "remind")
-                    .setSmallIcon(R.drawable.ic_check)
-                    .setContentTitle(t.getString("t"))
-                    .setContentText(c.getString(R.string.remind_text))
-                    .setAutoCancel(true)
-                    .setVisibility(Notification.VISIBILITY_PUBLIC)
-                    .setContentIntent(openPi(c))
-                    .addAction(R.drawable.ic_check, c.getString(R.string.done_action, t.getString("t")), donePi(c, id));
-            nm.notify(remindId(id), b.build());
-        } catch (Exception ignored) {
-        }
-    }
-
-    static void weekly(Context c) {
-        try {
-            JSONObject o = Store.load(c);
-            Calendar d = Calendar.getInstance();
-            int fullDays = 0, daysWithTasks = 0, done = 0, due = 0;
-            for (int i = 0; i < 7; i++) {
-                String k = Store.key(d);
-                int nd = Store.countDue(o, k);
-                if (nd > 0) {
-                    daysWithTasks++;
-                    int dn = Store.countDone(o, k);
-                    done += dn;
-                    due += nd;
-                    if (dn == nd) fullDays++;
-                }
-                d.add(Calendar.DAY_OF_MONTH, -1);
-            }
-            if (due == 0) return;
-            int rate = Math.round(100f * done / due);
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            channels(c);
-            String text = c.getString(R.string.weekly_text, fullDays, daysWithTasks, rate, Store.streak(o));
-            Notification.Builder b = new Notification.Builder(c, "report")
-                    .setSmallIcon(R.drawable.ic_check)
-                    .setContentTitle(c.getString(R.string.weekly_title))
-                    .setContentText(text)
-                    .setStyle(new Notification.BigTextStyle().bigText(text))
-                    .setAutoCancel(true)
-                    .setContentIntent(openPi(c));
-            nm.notify(2, b.build());
         } catch (Exception ignored) {
         }
     }

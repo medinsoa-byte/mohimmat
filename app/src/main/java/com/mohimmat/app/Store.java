@@ -6,9 +6,7 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 
 public class Store {
@@ -37,7 +35,6 @@ public class Store {
         try {
             if (o.optJSONArray("tasks") == null) o.put("tasks", new JSONArray());
             if (o.optJSONObject("done") == null) o.put("done", new JSONObject());
-            if (o.optJSONObject("notes") == null) o.put("notes", new JSONObject());
         } catch (Exception ignored) {
         }
         return o;
@@ -56,14 +53,6 @@ public class Store {
         return key(Calendar.getInstance());
     }
 
-    static Calendar parse(String k) {
-        String[] p = k.split("-");
-        Calendar c = Calendar.getInstance();
-        c.clear();
-        c.set(Integer.parseInt(p[0]), Integer.parseInt(p[1]) - 1, Integer.parseInt(p[2]), 12, 0, 0);
-        return c;
-    }
-
     static boolean has(JSONArray a, String id) {
         if (a == null) return false;
         for (int i = 0; i < a.length(); i++) {
@@ -76,82 +65,13 @@ public class Store {
         return has(o.optJSONObject("done").optJSONArray(day), id);
     }
 
-    /** Is the task expected on this date (not archived, already created, right weekday)? */
-    static boolean due(JSONObject t, String k) {
-        String cr = t.optString("cr", "");
-        if (!cr.isEmpty() && k.compareTo(cr) < 0) return false;
-        String ar = t.optString("arch", "");
-        if (!ar.isEmpty() && k.compareTo(ar) >= 0) return false;
-        JSONArray d = t.optJSONArray("days");
-        if (d != null && d.length() > 0) {
-            int dow = parse(k).get(Calendar.DAY_OF_WEEK);
-            boolean ok = false;
-            for (int i = 0; i < d.length(); i++) {
-                if (d.optInt(i) == dow) ok = true;
-            }
-            if (!ok) return false;
-        }
-        return true;
-    }
-
-    static List<JSONObject> dueOn(JSONObject o, String k) {
-        List<JSONObject> r = new ArrayList<>();
+    static int countDone(JSONObject o, String day) {
         JSONArray tasks = o.optJSONArray("tasks");
-        for (int i = 0; i < tasks.length(); i++) {
-            JSONObject t = tasks.optJSONObject(i);
-            if (t != null && due(t, k)) r.add(t);
-        }
-        return r;
-    }
-
-    static int countDue(JSONObject o, String k) {
-        return dueOn(o, k).size();
-    }
-
-    static int countDone(JSONObject o, String k) {
         int n = 0;
-        for (JSONObject t : dueOn(o, k)) {
-            if (isDone(o, k, t.optString("id"))) n++;
+        for (int i = 0; i < tasks.length(); i++) {
+            if (isDone(o, day, tasks.optJSONObject(i).optString("id"))) n++;
         }
         return n;
-    }
-
-    static boolean full(JSONObject o, String k) {
-        int d = countDue(o, k);
-        return d > 0 && countDone(o, k) == d;
-    }
-
-    static int streak(JSONObject o) {
-        int n = 0;
-        Calendar d = Calendar.getInstance();
-        if (full(o, key(d))) n++;
-        for (int i = 0; i < 400; i++) {
-            d.add(Calendar.DAY_OF_MONTH, -1);
-            String k = key(d);
-            if (countDue(o, k) == 0) continue;
-            if (full(o, k)) n++;
-            else break;
-        }
-        return n;
-    }
-
-    static List<JSONObject> archived(JSONObject o) {
-        List<JSONObject> r = new ArrayList<>();
-        JSONArray tasks = o.optJSONArray("tasks");
-        for (int i = 0; i < tasks.length(); i++) {
-            JSONObject t = tasks.optJSONObject(i);
-            if (t != null && !t.optString("arch", "").isEmpty()) r.add(t);
-        }
-        return r;
-    }
-
-    static JSONObject find(JSONObject o, String id) {
-        JSONArray tasks = o.optJSONArray("tasks");
-        for (int i = 0; i < tasks.length(); i++) {
-            JSONObject t = tasks.optJSONObject(i);
-            if (t != null && id.equals(t.optString("id"))) return t;
-        }
-        return null;
     }
 
     static void setDone(Context c, String id, boolean done) {
@@ -178,83 +98,26 @@ public class Store {
         setDone(c, id, !isDone(o, today(), id));
     }
 
-    static void addTask(Context c, String name, String rem, JSONArray days) {
+    static void addTask(Context c, String name) {
         try {
             JSONObject o = load(c);
-            JSONObject t = new JSONObject();
-            t.put("id", "t" + System.currentTimeMillis());
-            t.put("t", name);
-            t.put("cr", today());
-            if (rem != null && !rem.isEmpty()) t.put("rem", rem);
-            if (days != null) t.put("days", days);
-            o.getJSONArray("tasks").put(t);
+            o.getJSONArray("tasks").put(new JSONObject().put("id", "t" + System.currentTimeMillis()).put("t", name));
             save(c, o);
         } catch (Exception ignored) {
         }
     }
 
-    static void updateTask(Context c, String id, String name, String rem, JSONArray days) {
+    static void deleteTask(Context c, String id) {
         try {
             JSONObject o = load(c);
-            JSONObject t = find(o, id);
-            if (t == null) return;
-            t.put("t", name);
-            if (rem == null || rem.isEmpty()) t.remove("rem");
-            else t.put("rem", rem);
-            if (days == null) t.remove("days");
-            else t.put("days", days);
+            JSONArray old = o.getJSONArray("tasks");
+            JSONArray neu = new JSONArray();
+            for (int i = 0; i < old.length(); i++) {
+                if (!id.equals(old.getJSONObject(i).optString("id"))) neu.put(old.getJSONObject(i));
+            }
+            o.put("tasks", neu);
             save(c, o);
         } catch (Exception ignored) {
-        }
-    }
-
-    static void archive(Context c, String id) {
-        try {
-            JSONObject o = load(c);
-            JSONObject t = find(o, id);
-            if (t == null) return;
-            t.put("arch", today());
-            save(c, o);
-        } catch (Exception ignored) {
-        }
-    }
-
-    static void restore(Context c, String id) {
-        try {
-            JSONObject o = load(c);
-            JSONObject t = find(o, id);
-            if (t == null) return;
-            t.remove("arch");
-            t.put("cr", today());
-            save(c, o);
-        } catch (Exception ignored) {
-        }
-    }
-
-    static String note(JSONObject o, String k) {
-        return o.optJSONObject("notes").optString(k, "");
-    }
-
-    static void setNote(Context c, String k, String text) {
-        try {
-            JSONObject o = load(c);
-            if (text.trim().isEmpty()) o.getJSONObject("notes").remove(k);
-            else o.getJSONObject("notes").put(k, text);
-            save(c, o);
-        } catch (Exception ignored) {
-        }
-    }
-
-    static boolean importJson(Context c, String s) {
-        try {
-            JSONObject o = new JSONObject(s.trim());
-            if (o.optJSONArray("tasks") == null) return false;
-            if (o.optJSONObject("done") == null) o.put("done", new JSONObject());
-            if (o.optJSONObject("notes") == null) o.put("notes", new JSONObject());
-            save(c, o);
-            return true;
-        } catch (Exception e) {
-            return false;
         }
     }
 }

@@ -14,9 +14,4 @@
     <string name="channel">المهام اليومية</string>
     <string name="done_action">تم ✓ %1$s</string>
     <string name="empty">ما في مهام. أضف أول مهمة.</string>
-    <string name="remind_text">حان وقت المهمة</string>
-    <string name="remind_channel">تذكيرات المهام</string>
-    <string name="report_channel">التقرير الأسبوعي</string>
-    <string name="weekly_title">تقرير الأسبوع</string>
-    <string name="weekly_text">خلّصت كل المهام %1$d أيام من %2$d. نسبة الإنجاز %3$d%%. سلسلتك الحالية: %4$d يوم</string>
 </resources>
