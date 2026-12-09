@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مهامي اليومية</string>
+    <string name="default_task">50 تسبيحة</string>
+    <string name="title">مهامي اليوم</string>
+    <string name="progress">خلصت %1$d من %2$d</string>
+    <string name="all_done">خلّصت كل مهام اليوم ✓</string>
+    <string name="hint">مهمة جديدة</string>
+    <string name="add">أضف</string>
+    <string name="delete">حذف</string>
+    <string name="prev">الشهر السابق</string>
+    <string name="next">الشهر التالي</string>
+    <string name="full_days">أيام خلّصت فيها كل المهام: %1$d</string>
+    <string name="channel">المهام اليومية</string>
+    <string name="done_action">تم ✓ %1$s</string>
+    <string name="empty">ما في مهام. أضف أول مهمة.</string>
+</resources>
