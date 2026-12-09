@@ -12,75 +12,32 @@
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingBottom="6dp"
         android:textSize="18sp"
         android:textStyle="bold"
         android:textColor="#1D6B58"
         android:textAlignment="viewStart" />
 
-    <TextView
-        android:id="@+id/t0"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
-    <TextView
-        android:id="@+id/t1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
-    <TextView
-        android:id="@+id/t2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
-    <TextView
-        android:id="@+id/t3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
-    <TextView
-        android:id="@+id/t4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
-    <TextView
-        android:id="@+id/t5"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="7dp"
-        android:paddingBottom="7dp"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:textColor="#10302A"
-        android:textAlignment="viewStart"
-        android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp" />
+
+        <TextView
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="✓ خلّصت كل مهام اليوم"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#5E7A73" />
+    </FrameLayout>
 </LinearLayout>
